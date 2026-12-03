@@ -495,24 +495,26 @@ async def process_lookup(client, message):
             await anim_msg.edit_text("❌ **No Readable Data Found.**")
             return asyncio.create_task(auto_delete_task(message, [anim_msg]))
 
+        json_output = json_output.replace("```", "'''")
+
         command_used = message.command[0].upper()
         header = f"**🗂️ {command_used} INTELLIGENCE REPORT**\n"
         footer = f"\n\n⚡ 𝐏𝐨𝐰𝐞𝐫𝐞𝐝 𝐁𝐲 : {SYSTEM_NAME}"
 
         await anim_msg.delete()
 
-        # Safe chunking taaki Telegram ka 4096 char limit aur ```json formatting na toote
+        # Clean plain code block (no red/green JSON highlighting)
         max_chunk = 3800
         sent_messages = []
         if len(json_output) > max_chunk:
             chunks = [json_output[i:i + max_chunk] for i in range(0, len(json_output), max_chunk)]
             for idx, chunk in enumerate(chunks, 1):
-                part_msg = f"{header}*(Part {idx}/{len(chunks)})*\n```json\n{chunk}\n```{footer}"
+                part_msg = f"{header}*(Part {idx}/{len(chunks)})*\n```\n{chunk}\n```{footer}"
                 msg = await message.reply_text(part_msg)
                 sent_messages.append(msg)
                 await asyncio.sleep(1)
         else:
-            final_msg = f"{header}```json\n{json_output}\n```{footer}"
+            final_msg = f"{header}```\n{json_output}\n```{footer}"
             msg = await message.reply_text(final_msg)
             sent_messages.append(msg)
 
