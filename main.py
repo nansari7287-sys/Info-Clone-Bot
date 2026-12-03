@@ -4,12 +4,12 @@ import logging
 import json
 import re
 import time
-from datetime import datetime
+from datetime import timedelta
 from threading import Thread
 
 # ==========================================
 # 🛑 CRITICAL RENDER FIX: EVENT LOOP SETUP
-# WARNING: Ye Pyrogram import hone se PEHLE aana chahiye!
+# Pyrogram import hone se PEHLE hona zaroori hai
 # ==========================================
 try:
     loop = asyncio.get_running_loop()
@@ -17,8 +17,7 @@ except RuntimeError:
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
 
-# Ab hum safely Pyrogram aur baaki modules import kar sakte hain
-from pyrogram import Client, filters, idle
+from pyrogram import Client, filters
 from flask import Flask
 from dotenv import load_dotenv
 
@@ -31,7 +30,6 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("FrexxxyOSINT")
 
-# 🔐 API & SESSION CREDENTIALS FETCHED FROM .env
 API_ID = int(os.getenv("API_ID", "0"))
 API_HASH = os.getenv("API_HASH", "")
 SESSION_STRING = os.getenv("SESSION_STRING", "")
@@ -39,7 +37,6 @@ SESSION_STRING = os.getenv("SESSION_STRING", "")
 TARGET_BOT = os.getenv("TARGET_BOT", "@Randominsight_bot")
 SYSTEM_NAME = os.getenv("SYSTEM_NAME", "@frexxxy")
 
-# 👑 ADMIN & AUTHORIZATION
 OWNER_ID = int(os.getenv("OWNER_ID", "0"))
 ADMIN_ID = int(os.getenv("ADMIN_ID", "0"))
 AUTHORIZED_USERS = [OWNER_ID, ADMIN_ID]
@@ -55,7 +52,6 @@ def home():
     return f"🤖 {SYSTEM_NAME} VIP Engine is Running Seamlessly on Render!"
 
 def run_server():
-    # Flask thread ke liye alag event loop set karna zaroori hai
     asyncio.set_event_loop(asyncio.new_event_loop())
     port = int(os.environ.get("PORT", 8080))
     web_app.run(host="0.0.0.0", port=port)
@@ -115,10 +111,10 @@ async def run_loading_animation(message):
         "```ini\n██████████ 100% [COMPLETED]\n```"
     ]
     for bar in bars:
-        await asyncio.sleep(0.6) 
+        await asyncio.sleep(0.6)
         try:
             await anim_msg.edit_text(bar)
-        except:
+        except Exception:
             pass
     return anim_msg
 
@@ -126,19 +122,19 @@ async def run_loading_animation(message):
 # 🧹 SILENT BACKGROUND AUTO-DELETE ROUTINE
 # ==========================================
 async def auto_delete_task(cmd_msg, bot_msgs):
-    # Phase 1: Wait 30 seconds, then delete the bot's result silently
+    # Phase 1: 30 seconds baad bot ka response/menu delete
     await asyncio.sleep(30)
     for m in bot_msgs:
         try:
             await m.delete()
-        except:
+        except Exception:
             pass
-            
-    # Phase 2: Wait another 30 seconds (Total 60s), then delete user command silently
+
+    # Phase 2: Agle 30 seconds (Total 60s) baad user ki command delete
     await asyncio.sleep(30)
     try:
         await cmd_msg.delete()
-    except:
+    except Exception:
         pass
 
 # ==========================================
@@ -146,19 +142,29 @@ async def auto_delete_task(cmd_msg, bot_msgs):
 # ==========================================
 @app.on_message(filters.command("ping", prefixes=["/", ".", "!"]))
 async def cmd_ping(client, message):
-    if message.from_user.id not in AUTHORIZED_USERS: return
-    uptime = str(datetime.timedelta(seconds=int(time.time() - START_TIME)))
-    msg = await message.reply_text(f"⚡ **SYSTEM STATUS**\n━━━━━━━━━━━━\n🕒 Uptime: `{uptime}`\n✅ Status: `Online & Active`\n🛡️ Protection: `Enabled`")
+    if not message.from_user or message.from_user.id not in AUTHORIZED_USERS:
+        return
+    uptime = str(timedelta(seconds=int(time.time() - START_TIME)))
+    msg = await message.reply_text(
+        f"⚡ **SYSTEM STATUS**\n━━━━━━━━━━━━\n"
+        f"🕒 Uptime: `{uptime}`\n"
+        f"✅ Status: `Online & Active`\n"
+        f"🛡️ Protection: `Enabled`"
+    )
     asyncio.create_task(auto_delete_task(message, [msg]))
 
 @app.on_message(filters.command("myid", prefixes=["/", ".", "!"]))
 async def cmd_myid(client, message):
-    msg = await message.reply_text(f"👤 **Aapki Telegram ID:** `{message.from_user.id}`\n\n⚡ 𝐏𝐨𝐰𝐞𝐫𝐞𝐝 𝐁𝐲 : {SYSTEM_NAME}")
+    if not message.from_user:
+        return
+    msg = await message.reply_text(
+        f"👤 **Aapki Telegram ID:** `{message.from_user.id}`\n\n⚡ 𝐏𝐨𝐰𝐞𝐫𝐞𝐝 𝐁𝐲 : {SYSTEM_NAME}"
+    )
     asyncio.create_task(auto_delete_task(message, [msg]))
 
 @app.on_message(filters.command("auth", prefixes=["/", ".", "!"]) & filters.private)
 async def cmd_auth(client, message):
-    if message.from_user.id not in [OWNER_ID, ADMIN_ID]:
+    if not message.from_user or message.from_user.id not in [OWNER_ID, ADMIN_ID]:
         return await message.reply_text("🚫 **Access Denied.**")
     if len(message.command) < 2:
         return await message.reply_text("❌ **Format:** `/auth [User_ID]`")
@@ -174,23 +180,34 @@ async def cmd_auth(client, message):
 
 @app.on_message(filters.command(["start", "help", "menu"], prefixes=["/", ".", "!"]))
 async def cmd_start(client, message):
+    if not message.from_user:
+        return
     if message.chat.type.name == "PRIVATE" and message.from_user.id not in AUTHORIZED_USERS:
-        return await message.reply_text(f"🛑 **ACCESS DENIED** 🛑\n\nIs Premium panel ko use karne ke liye Owner se permission lijiye.\n\n⚡ 𝐏𝐨𝐰𝐞𝐫𝐞𝐝 𝐁𝐲 : {SYSTEM_NAME}")
-    
+        msg = await message.reply_text(
+            f"🛑 **ACCESS DENIED** 🛑\n\nIs Premium panel ko use karne ke liye Owner se permission lijiye.\n\n⚡ 𝐏𝐨𝐰𝐞𝐫𝐞𝐝 𝐁𝐲 : {SYSTEM_NAME}"
+        )
+        return asyncio.create_task(auto_delete_task(message, [msg]))
+
     vip_menu = get_vip_menu(message.from_user)
-    await message.reply_text(vip_menu, disable_web_page_preview=True)
+    msg = await message.reply_text(vip_menu, disable_web_page_preview=True)
+    asyncio.create_task(auto_delete_task(message, [msg]))
 
 # ==========================================
 # 🚀 CORE OSINT ENGINE (TARGET BOT RELAY)
 # ==========================================
 @app.on_message(filters.command([
-    "num", "aadhar", "familyinfo", "vnum", "paknum", "pincode", 
-    "advpan", "tgnum", "ifsc", "gst", "lpg", "bharatgas", 
+    "num", "aadhar", "familyinfo", "vnum", "paknum", "pincode",
+    "advpan", "tgnum", "ifsc", "gst", "lpg", "bharatgas",
     "voter", "ration", "mpnum", "hpgas"
 ], prefixes=["/", ".", "!"]))
 async def process_lookup(client, message):
+    if not message.from_user:
+        return
     if message.chat.type.name == "PRIVATE" and message.from_user.id not in AUTHORIZED_USERS:
-        return await message.reply_text(f"🛑 **ACCESS DENIED** 🛑\n\nAapke paas is command ka access nahi hai.\n⚡ 𝐏𝐨𝐰𝐞𝐫𝐞𝐝 𝐁𝐲 : {SYSTEM_NAME}")
+        msg = await message.reply_text(
+            f"🛑 **ACCESS DENIED** 🛑\n\nAapke paas is command ka access nahi hai.\n⚡ 𝐏𝐨𝐰𝐞𝐫𝐞𝐝 𝐁𝐲 : {SYSTEM_NAME}"
+        )
+        return asyncio.create_task(auto_delete_task(message, [msg]))
 
     if len(message.command) < 2:
         msg = await message.reply_text(f"❌ **Data missing!**\nSahi format: `/{message.command[0]} [value]`")
@@ -200,25 +217,46 @@ async def process_lookup(client, message):
         try:
             sent_req = await client.send_message(TARGET_BOT, message.text)
         except Exception as e:
-            msg = await message.reply_text(f"❌ **Database Connection Error:** Ensure you have started {TARGET_BOT}.\nError: {e}")
+            msg = await message.reply_text(
+                f"❌ **Database Connection Error:** Ensure you have started {TARGET_BOT}.\nError: {e}"
+            )
             return asyncio.create_task(auto_delete_task(message, [msg]))
 
         anim_msg = await run_loading_animation(message)
 
+        # Queue / loading messages ignore karke asli JSON ya File fetch karna
         target_response = None
-        for _ in range(25): 
+        ignore_words = [
+            "wait", "searching", "processing", "loading",
+            "fetching", "scanning", "queued", "queue",
+            "search #", "in progress", "please wait"
+        ]
+
+        for _ in range(30):
             await asyncio.sleep(2)
-            async for log in client.get_chat_history(TARGET_BOT, limit=5):
-                if log.id > sent_req.id:
-                    text_content = (log.text or log.caption or "").lower()
-                    ignore_words = ["wait", "searching", "processing", "loading", "fetching", "scanning"]
-                    
-                    if any(word in text_content for word in ignore_words) and not log.document:
-                        continue 
-                    
+            async for log in client.get_chat_history(TARGET_BOT, limit=6):
+                if log.id <= sent_req.id:
+                    break
+                if log.outgoing:
+                    continue
+
+                # File/Document aaye toh turant accept karo
+                if log.document:
                     target_response = log
                     break
-            if target_response: 
+
+                text_content = (log.text or log.caption or "").lower().strip()
+                if not text_content:
+                    continue
+
+                # Short status/queue messages ko skip karo
+                if len(text_content) < 200 and any(word in text_content for word in ignore_words):
+                    continue
+
+                target_response = log
+                break
+
+            if target_response:
                 break
 
         if not target_response:
@@ -226,13 +264,14 @@ async def process_lookup(client, message):
             return asyncio.create_task(auto_delete_task(message, [anim_msg]))
 
         raw_text = ""
-        
+
         if target_response.document:
             await anim_msg.edit_text("```ini\n📂 [DOWNLOADING SECURE FILE]\n```")
             path = await client.download_media(target_response)
             with open(path, 'r', encoding='utf-8', errors='ignore') as f:
                 raw_text = f.read()
-            os.remove(path)
+            if os.path.exists(path):
+                os.remove(path)
         else:
             raw_text = target_response.text or target_response.caption or ""
 
@@ -250,7 +289,6 @@ async def process_lookup(client, message):
 
         await anim_msg.delete()
 
-        # Handle message chunking and collect all sent messages
         sent_messages = []
         if len(final_msg) > 4000:
             for i in range(0, len(final_msg), 4000):
@@ -261,24 +299,21 @@ async def process_lookup(client, message):
             msg = await message.reply_text(final_msg)
             sent_messages.append(msg)
 
-        # Trigger silent background auto-delete (30s for result, 60s for command)
+        # Silent auto-delete: 30s result, 60s user command
         asyncio.create_task(auto_delete_task(message, sent_messages))
 
-    except Exception as e:
+    except Exception:
         try:
-            msg = await message.reply_text(f"❌ **System Error:** Connection disrupted.")
+            msg = await message.reply_text("❌ **System Error:** Connection disrupted.")
             asyncio.create_task(auto_delete_task(message, [msg]))
-        except:
+        except Exception:
             pass
 
 # ==========================================
 # 🔥 MAIN EXECUTION PROCESS
 # ==========================================
 if __name__ == "__main__":
-    # 1. Start Web Server in a background thread for Render Port Binding
     Thread(target=run_server, daemon=True).start()
-    
-    # 2. Start Pyrogram Engine
     print("⏳ Initializing VIP Session Engine...")
     print(f"✅ Bridge Connected to {TARGET_BOT}")
     app.run()
